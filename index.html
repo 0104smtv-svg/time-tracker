@@ -103,7 +103,7 @@
   #note.error { color: var(--red); }
 
   /* ---------- Статистика ---------- */
-  #stats, #calCard {
+  #stats, #calCard, #rateCard {
     width: min(92vw, 420px);
     background: var(--card);
     border: 1px solid var(--line);
@@ -127,7 +127,10 @@
   #stats .days { color: var(--muted); font-size: .85rem; text-align: right; }
 
   #calCard { padding: 12px; }
-  #calHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  #rateCard { padding: 12px 16px; }
+  #rateCard .cardTitle { font-weight: 600; margin-bottom: 4px; }
+  #rateCalc { color: var(--text); font-variant-numeric: tabular-nums; }
+  #calHead { width: min(92vw, 420px); display: flex; align-items: center; justify-content: space-between; }
   #calHead button {
     background: none;
     border: 0;
@@ -139,7 +142,7 @@
     cursor: pointer;
   }
   #calHead button:disabled { color: #3a454e; cursor: default; }
-  #calTitle { font-weight: 600; }
+  #calTitle { font-weight: 600; font-size: 1.05rem; }
   #calGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
   .wd { text-align: center; color: var(--muted); font-size: .72rem; padding: 2px 0 4px; }
   .day {
@@ -161,6 +164,42 @@
   .day .h { font-size: .7rem; font-variant-numeric: tabular-nums; font-weight: 600; min-height: .9em; }
   .day.blank { background: none; pointer-events: none; }
   .day.today { box-shadow: inset 0 0 0 2px #fff; }
+  .day.custom { position: relative; }
+  .day.custom::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+  .inline { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .inline input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #3a454e;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 1rem;
+  }
+  .inline button {
+    flex-shrink: 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #3a454e;
+    background: #29323a;
+    color: var(--text);
+    font: inherit;
+    font-size: .88rem;
+    cursor: pointer;
+  }
+  #dayRateBox { margin-top: 14px; }
   .day:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
   #calSummary { margin-top: 10px; text-align: center; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
   #settingsBtn {
@@ -237,15 +276,26 @@
 </main>
 
 <section id="viewStats" class="view" role="tabpanel" aria-labelledby="tabStats">
+  <div id="calHead">
+    <button id="calPrev" type="button" aria-label="Попередній місяць">‹</button>
+    <div id="calTitle"></div>
+    <button id="calNext" type="button" aria-label="Наступний місяць">›</button>
+  </div>
   <div id="stats" aria-label="Статистика"></div>
   <div id="calCard">
-    <div id="calHead">
-      <button id="calPrev" type="button" aria-label="Попередній місяць">‹</button>
-      <div id="calTitle"></div>
-      <button id="calNext" type="button" aria-label="Наступний місяць">›</button>
-    </div>
     <div id="calGrid"></div>
     <div id="calSummary"></div>
+  </div>
+  <div id="rateCard">
+    <div class="cardTitle">Ставка за місяць</div>
+    <div id="rateInfo" class="hint"></div>
+    <div id="rateCalc" class="hint"></div>
+    <div class="inline">
+      <input id="monthRate" type="text" inputmode="decimal" autocomplete="off" placeholder="напр., 30000">
+      <button id="monthRateSave" type="button">Зберегти</button>
+    </div>
+    <div id="rateErr" class="err"></div>
+    <div class="hint">Годинна ставка половини місяця = ставка за місяць ÷ 2 ÷ робочі дні цієї половини (пн–пт, без урахування свят) ÷ 10 год. Ставка діє з цього місяця, доки не задано нову. Порожнє поле скасовує ставку, задану для цього місяця.</div>
   </div>
   <button id="settingsBtn" type="button">Налаштування</button>
 </section>
@@ -268,7 +318,7 @@
   <input id="cfgToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="cfgRate">Вартість робочої години, ₴</label>
   <input id="cfgRate" type="text" inputmode="decimal" autocomplete="off" placeholder="наприклад, 150">
-  <div class="hint">Ставка зберігається лише на цьому телефоні. Суми в статистиці рахуються за поточною ставкою.</div>
+  <div class="hint">Запасна ставка: діє, якщо для місяця не задано ставку за місяць, а для дня — індивідуальну ставку. Усі ставки зберігаються лише на цьому телефоні.</div>
   <div id="cfgError" class="err"></div>
   <div class="row">
     <button id="cfgCancel" type="button">Скасувати</button>
@@ -279,6 +329,15 @@
 <dialog id="dayDlg">
   <h2 id="dayTitle"></h2>
   <div id="dayList"></div>
+  <div id="dayRateBox">
+    <label for="dayRate">Ставка за годину цього дня, ₴</label>
+    <div class="inline">
+      <input id="dayRate" type="text" inputmode="decimal" autocomplete="off">
+      <button id="dayRateSave" type="button">Зберегти</button>
+    </div>
+    <div id="dayRateHint" class="hint"></div>
+    <div id="dayRateErr" class="err"></div>
+  </div>
   <div class="row">
     <button id="dayAdd" type="button">Додати зміну</button>
     <button id="dayClose" type="button" class="primary">Закрити</button>
@@ -304,7 +363,7 @@
 (function () {
   'use strict';
 
-  const LS = { cfg: 'wt_cfg', queue: 'wt_queue', shifts: 'wt_shifts2', oldShifts: 'wt_shifts' };
+  const LS = { cfg: 'wt_cfg', queue: 'wt_queue', shifts: 'wt_shifts2', oldShifts: 'wt_shifts', rates: 'wt_rates' };
   const $ = id => document.getElementById(id);
   const btn = $('btn'), statusEl = $('status'), timerEl = $('timer'), todayLineEl = $('todayLine');
   const statsEl = $('stats'), syncEl = $('sync'), noteEl = $('note');
@@ -364,18 +423,17 @@
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
   }
-  function rateNow() { return cfg && cfg.rate > 0 ? cfg.rate : 0; }
-  function money(ms) {
-    const v = Math.round(ms / 3600000 * rateNow() * 100) / 100;
-    return v.toLocaleString('uk-UA', { maximumFractionDigits: 2 }) + ' ₴';
-  }
-
   // ---------- Дані ----------
   let cfg = load(LS.cfg, null);
   let queue = load(LS.queue, []);
   // зміни з сервера: [{ id, s: початок_мс, e: кінець_мс | null }]
   let shifts = load(LS.shifts, null);
   if (!shifts) shifts = load(LS.oldShifts, []).map(x => ({ id: null, s: x.s, e: x.e }));
+  // Ставки (лише на цьому телефоні): місячні { 'рррр-мм': сума_за_місяць } та індивідуальні
+  // ставки днів { 'рррр-мм-дд': грн_за_годину }.
+  let rates = load(LS.rates, null) || {};
+  if (!rates.months) rates.months = {};
+  if (!rates.days) rates.days = {};
   let syncing = false;
   let lastTap = 0;
   let view = { working: false, startedAt: null };
@@ -412,101 +470,232 @@
     return open ? { working: true, startedAt: open.s } : { working: false, startedAt: null };
   }
 
+  // ---------- Ставки ----------
+  const SHIFT_HOURS = 10; // тривалість робочої зміни для розрахунку годинної ставки з місячної
+  const has = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+
+  function flatRate() { return cfg && cfg.rate > 0 ? cfg.rate : 0; }
+  function round2(v) { return Math.round(v * 100) / 100; }
+  function fmtMoney(v) { return round2(v).toLocaleString('uk-UA', { maximumFractionDigits: 2 }) + ' ₴'; }
+  function fmtRate(v) { return round2(v).toLocaleString('uk-UA', { maximumFractionDigits: 2 }); }
+  function monthKey(y, m) { return y + '-' + pad(m + 1); }
+  function monthName(key) {
+    const p = key.split('-');
+    return MONTHS_NOM[Number(p[1]) - 1] + ' ' + p[0];
+  }
+  // Кількість робочих днів (пн–пт, без урахування свят) у діапазоні днів місяця
+  function workdays(y, m, from, to) {
+    let n = 0;
+    for (let d = from; d <= to; d++) {
+      const wd = new Date(y, m, d).getDay();
+      if (wd !== 0 && wd !== 6) n++;
+    }
+    return n;
+  }
+  // Ставка за місяць: власна для цього місяця або успадкована від найближчого раніше заданого
+  function monthSalary(y, m) {
+    const key = monthKey(y, m);
+    if (has(rates.months, key)) return { amount: rates.months[key], from: key, own: true };
+    let best = null;
+    Object.keys(rates.months).forEach(k => { if (k < key && (!best || k > best)) best = k; });
+    return best ? { amount: rates.months[best], from: best, own: false } : null;
+  }
+  // Годинна ставка половини місяця: місячна ÷ 2 ÷ робочі дні половини ÷ 10 год
+  function halfRate(y, m, half) {
+    const sal = monthSalary(y, m);
+    if (!sal || !(sal.amount > 0)) return null;
+    const last = new Date(y, m + 1, 0).getDate();
+    const wd = half === 1 ? workdays(y, m, 1, 15) : workdays(y, m, 16, last);
+    if (!wd) return null;
+    return { rate: sal.amount / 2 / wd / SHIFT_HOURS, workdays: wd, salary: sal };
+  }
+  // Ставка за годину для дня: індивідуальна → з місячної → запасна (з налаштувань)
+  function dayRate(key, ignoreOwn) {
+    if (!ignoreOwn && has(rates.days, key)) return { rate: rates.days[key], kind: 'day' };
+    const p = key.split('-').map(Number);
+    const hr = halfRate(p[0], p[1] - 1, p[2] <= 15 ? 1 : 2);
+    if (hr) return { rate: hr.rate, kind: 'month', workdays: hr.workdays };
+    const f = flatRate();
+    return f > 0 ? { rate: f, kind: 'flat' } : null;
+  }
+  function costOf(key, ms) {
+    const r = dayRate(key);
+    return r ? ms / 3600000 * r.rate : 0;
+  }
+  function parseAmount(raw) {
+    const t = String(raw).trim().replace(/\s/g, '').replace(',', '.');
+    if (t === '') return { empty: true };
+    const v = Number(t);
+    return isFinite(v) && v >= 0 ? { value: v } : { error: true };
+  }
+
   // ---------- Статистика за періоди ----------
-  function computeStats(list) {
-    const now = new Date();
-    const nowMs = now.getTime();
-    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
-    const lastDay = new Date(y, m + 1, 0).getDate();
-    const back = (now.getDay() + 6) % 7; // тиждень починається з понеділка
-    const monday = new Date(y, m, d - back);
-    const sunday = new Date(y, m, d - back + 6);
-    const mk = day => y + '-' + pad(m + 1) + '-' + pad(day);
-    const short = dt => pad(dt.getDate()) + '.' + pad(dt.getMonth() + 1);
-
-    const periods = [
-      { id: 'today', label: 'Сьогодні', from: keyOf(now), to: keyOf(now) },
-      { id: 'week', label: 'Тиждень', hint: short(monday) + ' – ' + short(sunday), from: keyOf(monday), to: keyOf(sunday) },
-      { id: 'h1', label: '1–15 ' + MONTHS[m], from: mk(1), to: mk(15) }
-    ];
-    if (d >= 16) periods.push({ id: 'h2', label: '16–' + lastDay + ' ' + MONTHS[m], from: mk(16), to: mk(lastDay) });
-    periods.push({ id: 'month', label: MONTHS_NOM[m], hint: String(y), from: mk(1), to: mk(lastDay) });
-    periods.forEach(p => { p.ms = 0; p.days = new Set(); });
-
+  // Час по днях вибраного місяця: { 'рррр-мм-дд': { ms, open } }. Зміна належить дню, коли почалась.
+  function perDayMs(list, y, m) {
+    const nowMs = Date.now();
+    const out = {};
     list.forEach(sh => {
-      const key = keyOf(new Date(sh.s)); // зміна належить дню, коли вона почалась
-      const dur = Math.max(0, (sh.e == null ? nowMs : sh.e) - sh.s);
-      periods.forEach(p => {
-        if (key >= p.from && key <= p.to) { p.ms += dur; p.days.add(key); }
-      });
+      const d = new Date(sh.s);
+      if (d.getFullYear() !== y || d.getMonth() !== m) return;
+      const k = keyOf(d);
+      const o = out[k] || (out[k] = { ms: 0, open: false });
+      o.ms += Math.max(0, (sh.e == null ? nowMs : sh.e) - sh.s);
+      if (sh.e == null) o.open = true;
+    });
+    return out;
+  }
+
+  function computeStats(list, y, m) {
+    const now = new Date();
+    const isCur = y === now.getFullYear() && m === now.getMonth();
+    const last = new Date(y, m + 1, 0).getDate();
+    const per = perDayMs(list, y, m);
+    const sal = monthSalary(y, m);
+    const flat = flatRate();
+    const mk = d => monthKey(y, m) + '-' + pad(d);
+
+    const periods = [];
+    if (isCur) periods.push({ id: 'today', label: 'Сьогодні', from: now.getDate(), to: now.getDate() });
+    periods.push({ id: 'h1', label: '1–15 ' + MONTHS[m], from: 1, to: 15, half: 1 });
+    if (!isCur || now.getDate() >= 16) {
+      periods.push({ id: 'h2', label: '16–' + last + ' ' + MONTHS[m], from: 16, to: last, half: 2 });
+    }
+    periods.push({ id: 'month', label: 'За місяць', from: 1, to: last });
+
+    periods.forEach(p => {
+      p.ms = 0; p.cost = 0; p.days = 0; p.custom = 0;
+      for (let d = p.from; d <= p.to; d++) {
+        const k = mk(d);
+        if (has(rates.days, k)) p.custom++;
+        const o = per[k];
+        if (!o) continue;
+        p.ms += o.ms;
+        p.days++;
+        p.cost += costOf(k, o.ms);
+      }
+      const hr = p.half ? halfRate(y, m, p.half) : null;
+      p.showCost = !!(hr || (sal && sal.amount > 0) || flat > 0 || p.custom > 0);
+
+      let hint = '';
+      if (p.id === 'h1' || p.id === 'h2') {
+        if (hr) hint = hr.workdays + ' роб. ' + dayWord(hr.workdays) + ' · ' + fmtRate(hr.rate) + ' ₴/год';
+        else if (flat > 0) hint = fmtRate(flat) + ' ₴/год';
+      } else if (p.id === 'month') {
+        if (sal && sal.amount > 0) hint = 'ставка ' + fmtMoney(sal.amount) + (sal.own ? '' : ' (з ' + monthName(sal.from) + ')');
+        else if (flat > 0) hint = fmtRate(flat) + ' ₴/год';
+      } else if (p.id === 'today') {
+        const dr = dayRate(mk(p.from));
+        if (dr) hint = fmtRate(dr.rate) + ' ₴/год';
+      }
+      if (p.custom && p.id !== 'today') {
+        hint += (hint ? ' · ' : '') + 'інд. ставок: ' + p.custom;
+      }
+      p.hint = hint;
     });
     return periods;
   }
 
   function renderStats(list) {
-    const periods = computeStats(list);
-    todayLineEl.textContent = 'Сьогодні: ' + hm(periods[0].ms) + (rateNow() ? ' · ' + money(periods[0].ms) : '');
-    statsEl.innerHTML = periods.map(p =>
+    // рядок «Сьогодні» на головному екрані
+    const nowD = new Date();
+    const tk = keyOf(nowD);
+    const t = perDayMs(list, nowD.getFullYear(), nowD.getMonth())[tk];
+    const todayMs = t ? t.ms : 0;
+    const dr = dayRate(tk);
+    todayLineEl.textContent = 'Сьогодні: ' + hm(todayMs) + (dr ? ' · ' + fmtMoney(todayMs / 3600000 * dr.rate) : '');
+
+    // картка статистики вибраного місяця
+    statsEl.innerHTML = computeStats(list, cal.y, cal.m).map(p =>
       '<div class="row' + (p.id === 'today' ? ' main' : '') + '">' +
         '<div class="lbl">' + p.label + (p.hint ? '<small>' + p.hint + '</small>' : '') + '</div>' +
-        '<div class="val">' + hm(p.ms) + (rateNow() ? '<small>' + money(p.ms) + '</small>' : '') + '</div>' +
-        '<div class="days">' + p.days.size + ' ' + dayWord(p.days.size) + '</div>' +
+        '<div class="val">' + hm(p.ms) + (p.showCost ? '<small>' + fmtMoney(p.cost) + '</small>' : '') + '</div>' +
+        '<div class="days">' + p.days + ' ' + dayWord(p.days) + '</div>' +
       '</div>'
     ).join('');
   }
 
+  // ---------- Ставка за місяць (картка під календарем) ----------
+  function renderRateCard() {
+    const y = cal.y, m = cal.m;
+    const key = monthKey(y, m);
+    const sal = monthSalary(y, m);
+    const own = has(rates.months, key);
+    const input = $('monthRate');
+    if (document.activeElement !== input) input.value = own ? String(rates.months[key]) : '';
+    input.placeholder = sal && !own ? String(sal.amount) : 'напр., 30000';
+
+    let info, calc = '';
+    if (sal && sal.amount > 0) {
+      info = 'Для місяця діє ставка ' + fmtMoney(sal.amount) +
+        (own ? '.' : ' (успадкована з ' + monthName(sal.from) + ').');
+      const h1 = halfRate(y, m, 1), h2 = halfRate(y, m, 2);
+      const last = new Date(y, m + 1, 0).getDate();
+      if (h1) calc += '1–15: ' + h1.workdays + ' роб. ' + dayWord(h1.workdays) + ' → ' + fmtRate(h1.rate) + ' ₴/год<br>';
+      if (h2) calc += '16–' + last + ': ' + h2.workdays + ' роб. ' + dayWord(h2.workdays) + ' → ' + fmtRate(h2.rate) + ' ₴/год';
+    } else if (sal) {
+      info = 'Ставку за місяць вимкнено (0).';
+    } else {
+      info = 'Ставку за місяць не задано.' + (flatRate() > 0 ? ' Рахується за запасною ставкою з налаштувань (' + fmtRate(flatRate()) + ' ₴/год).' : '');
+    }
+    $('rateInfo').textContent = info;
+    $('rateCalc').innerHTML = calc;
+  }
+  $('monthRateSave').addEventListener('click', () => {
+    const r = parseAmount($('monthRate').value);
+    const key = monthKey(cal.y, cal.m);
+    if (r.error) { $('rateErr').textContent = 'Введи суму числом, наприклад 30000 або 30000.50.'; return; }
+    if (r.empty) delete rates.months[key]; else rates.months[key] = r.value;
+    $('rateErr').textContent = '';
+    save(LS.rates, rates);
+    $('monthRate').blur();
+    render();
+  });
+
   // ---------- Календар ----------
   function renderCalendar(list) {
-    const nowD = new Date(), nowMs = nowD.getTime();
+    const nowD = new Date();
     const first = new Date(cal.y, cal.m, 1);
     const lastDay = new Date(cal.y, cal.m + 1, 0).getDate();
     const lead = (first.getDay() + 6) % 7;
     const todayKey = keyOf(nowD);
-
-    const perDay = {};
-    list.forEach(sh => {
-      const d = new Date(sh.s);
-      if (d.getFullYear() !== cal.y || d.getMonth() !== cal.m) return;
-      const k = keyOf(d);
-      const o = perDay[k] || (perDay[k] = { ms: 0, open: false });
-      o.ms += Math.max(0, (sh.e == null ? nowMs : sh.e) - sh.s);
-      if (sh.e == null) o.open = true;
-    });
+    const perDay = perDayMs(list, cal.y, cal.m);
 
     let html = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'].map(w => '<div class="wd">' + w + '</div>').join('');
     for (let i = 0; i < lead; i++) html += '<div class="day blank"></div>';
-    let total = 0, days = 0;
+    let days = 0, customDays = 0;
     for (let day = 1; day <= lastDay; day++) {
-      const key = cal.y + '-' + pad(cal.m + 1) + '-' + pad(day);
+      const key = monthKey(cal.y, cal.m) + '-' + pad(day);
       const o = perDay[key];
+      const custom = has(rates.days, key);
+      if (custom) customDays++;
       let style = '', label = '';
       if (o) {
-        total += o.ms;
         days++;
         const alpha = o.open ? 0.5 : Math.min(1, o.ms / 3600000 / 8) * 0.5 + 0.15;
         style = ' style="background:' + (o.open ? 'rgba(229,72,63,' : 'rgba(47,179,106,') + alpha.toFixed(2) + ')"';
         label = hmShort(o.ms);
       }
-      html += '<button type="button" class="day' + (key === todayKey ? ' today' : '') +
+      html += '<button type="button" class="day' + (key === todayKey ? ' today' : '') + (custom ? ' custom' : '') +
         '" data-key="' + key + '"' + style + '><span class="n">' + day + '</span><span class="h">' + label + '</span></button>';
     }
     calGridEl.innerHTML = html;
     calTitleEl.textContent = MONTHS_NOM[cal.m] + ' ' + cal.y;
-    calSummaryEl.textContent = days
-      ? 'Разом: ' + hmShort(total) + ' · ' + days + ' ' + dayWord(days) + (rateNow() ? ' · ' + money(total) : '')
-      : 'У цьому місяці змін немає';
+    calSummaryEl.textContent = !days
+      ? 'У цьому місяці змін немає'
+      : (customDays ? 'Жовта крапка — індивідуальна ставка дня' : '');
 
     const earliest = list.length ? Math.min.apply(null, list.map(x => x.s)) : Infinity;
     $('calPrev').disabled = !(earliest < first.getTime());
     $('calNext').disabled = (cal.y * 12 + cal.m) >= (nowD.getFullYear() * 12 + nowD.getMonth());
   }
+  // Зміна місяця перемикає і календар, і статистику, і ставку за місяць
   $('calPrev').addEventListener('click', () => {
     cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; }
-    renderCalendar(currentShifts());
+    render();
   });
   $('calNext').addEventListener('click', () => {
     cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; }
-    renderCalendar(currentShifts());
+    render();
   });
   calGridEl.addEventListener('click', ev => {
     const b = ev.target.closest('.day[data-key]');
@@ -522,6 +711,7 @@
     statusEl.textContent = view.working ? 'Ти на роботі з ' + clock(view.startedAt) : 'Ти не на роботі';
     renderStats(list);
     renderCalendar(list);
+    renderRateCard();
     setTimer();
     renderSync();
     if (dayDlg.open) renderDay(list);
@@ -647,19 +837,39 @@
 
   function openDay(key) {
     daySel = key;
+    $('dayRate').value = has(rates.days, key) ? String(rates.days[key]) : '';
+    $('dayRateErr').textContent = '';
     renderDay(currentShifts());
     dayDlg.showModal();
   }
+  // Підказка до поля ставки дня (саме поле не чіпаємо, щоб не стерти те, що користувач вводить)
+  function renderDayRate() {
+    const base = dayRate(daySel, true);
+    $('dayRate').placeholder = base ? fmtRate(base.rate) : 'не задано';
+    $('dayRateHint').textContent = 'Порожнє поле — звичайна ставка' +
+      (base ? ' (' + fmtRate(base.rate) + ' ₴/год).' : ' (не задана).');
+  }
+  $('dayRateSave').addEventListener('click', () => {
+    const r = parseAmount($('dayRate').value);
+    if (r.error) { $('dayRateErr').textContent = 'Введи ставку числом, наприклад 200.'; return; }
+    if (r.empty) delete rates.days[daySel]; else rates.days[daySel] = r.value;
+    $('dayRateErr').textContent = '';
+    save(LS.rates, rates);
+    $('dayRate').blur();
+    render();
+  });
   function renderDay(list) {
     const p = daySel.split('-').map(Number);
     const d = new Date(p[0], p[1] - 1, p[2]);
     $('dayTitle').textContent = d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+    renderDayRate();
     dayShifts = list.filter(x => keyOf(new Date(x.s)) === daySel);
     if (!dayShifts.length) {
       $('dayList').innerHTML = '<div class="empty">Змін немає</div>';
       return;
     }
     const nowMs = Date.now();
+    const dayRateInfo = dayRate(daySel);
     let total = 0;
     let html = dayShifts.map((x, i) => {
       const dur = Math.max(0, (x.e == null ? nowMs : x.e) - x.s);
@@ -667,11 +877,11 @@
       const end = x.e == null ? '…' : clock(x.e) + (keyOf(new Date(x.e)) !== daySel ? ' (' + shortDate(x.e) + ')' : '');
       return '<div class="shiftRow"><div>' +
         '<div class="t">' + clock(x.s) + ' – ' + end + '</div>' +
-        '<div class="m">' + hm(dur) + (x.e == null ? ' · триває' : '') + (rateNow() ? ' · ' + money(dur) : '') + '</div>' +
+        '<div class="m">' + hm(dur) + (x.e == null ? ' · триває' : '') + (dayRateInfo ? ' · ' + fmtMoney(dur / 3600000 * dayRateInfo.rate) : '') + '</div>' +
         '</div><button type="button" class="editBtn" data-idx="' + i + '">Змінити</button></div>';
     }).join('');
     if (dayShifts.length > 1) {
-      html += '<div class="totalRow">Разом за день: ' + hm(total) + (rateNow() ? ' · ' + money(total) : '') + '</div>';
+      html += '<div class="totalRow">Разом за день: ' + hm(total) + (dayRateInfo ? ' · ' + fmtMoney(total / 3600000 * dayRateInfo.rate) : '') + '</div>';
     }
     $('dayList').innerHTML = html;
   }
